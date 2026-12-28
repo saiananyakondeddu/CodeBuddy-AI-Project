@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI DSA Mentor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h2>AI DSA Mentor</h2>
+    <p>Your personal coding assistant</p>
+  </header>
+
+  <main>
+    <div id="chat" aria-live="polite">
+      <div class="message bot">
+        Hi! Open a LeetCode or Codeforces problem and ask me anything.
+      </div>
+    </div>
+
+    <form id="chat-form">
+      <textarea
+        id="question"
+        placeholder="Ask anything about this DSA problem..."
+        rows="3"
+        required
+      ></textarea>
+
+      <button type="submit" id="send">Ask Mentor</button>
+    </form>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
