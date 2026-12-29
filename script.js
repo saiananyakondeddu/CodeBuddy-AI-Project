@@ -1,98 +1,141 @@
+console.log("CODEBUDDY SCRIPT STARTED");
+
 const form = document.getElementById("chat-form");
 const questionInput = document.getElementById("question");
 const chat = document.getElementById("chat");
+
+// Check HTML elements
+console.log("Form:", form);
+console.log("Question:", questionInput);
+console.log("Chat:", chat);
+
+// Submit using Enter
 questionInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter" && !event.shiftKey) {
-    event.preventDefault();
-    form.requestSubmit();
-  }
+    if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        form.requestSubmit();
+    }
 });
 
+// Handle form submission
 form.addEventListener("submit", async (event) => {
-  event.preventDefault();
+    event.preventDefault();
 
-  const userQuestion = questionInput.value.trim();
-  questionInput.value = "";
+    const userQuestion = questionInput.value.trim();
 
-  if (!userQuestion) {
-    alert("Please enter your question.");
-    return;
-  }
+    if (!userQuestion) {
+        return;
+    }
 
-  chrome.tabs.query(
-    { active: true, currentWindow: true },
-    (tabs) => {
+    // Clear input
+    questionInput.value = "";
 
-      chrome.tabs.sendMessage(
-        tabs[0].id,
-        { action: "GET_PROBLEM" },
-        async (problem) => {
+    // Display user's question
+    const userMessage = document.createElement("div");
+    userMessage.className = "message user";
+    userMessage.textContent = userQuestion;
+    chat.appendChild(userMessage);
 
-          if (chrome.runtime.lastError || !problem) {
-            alert("Open a LeetCode or Codeforces problem first.");
-            return;
-          }
+    // Display loading message
+    const loading = document.createElement("div");
+    loading.className = "message bot";
+    loading.textContent = "CodeBuddy is thinking...";
+    chat.appendChild(loading);
 
-          // Display detected problem
-          const message = document.createElement("div");
-          message.className = "message bot";
-          message.textContent = "Problem detected: " + problem.title;
+    chat.scrollTop = chat.scrollHeight;
 
-          chat.appendChild(message);
+    try {
 
-          // Display loading message
-          const loading = document.createElement("div");
-          loading.className = "message bot";
-          loading.textContent = "CodeBuddy is thinking...";
-          chat.appendChild(loading);
+        // Get user's saved Gemini API key
+        const storedData = await chrome.storage.local.get("geminiApiKey");
+        const apiKey = storedData.geminiApiKey;
 
-          try {
-
-            // Send question to Gemini backend
-            const response = await fetch("http://localhost:3000/ask", {
-              method: "POST",
-
-              headers: {
-                "Content-Type": "application/json"
-              },
-
-              body: JSON.stringify({
-                question: `
-                  Problem: ${problem.title}
-
-                  Description: ${problem.statement || "Not available"}
-
-                  User Question: ${userQuestion}
-                `
-              })
-            });
-
-            const data = await response.json();
-
-            loading.remove();
-
-            if (!response.ok) {
-              throw new Error(data.error || "Something went wrong");
-            }
-
-            // Display Gemini answer
-            const answer = document.createElement("div");
-            answer.className = "message bot";
-            answer.textContent = data.answer;
-
-            chat.appendChild(answer);
-
-          } catch (error) {
-
-            loading.textContent = "Error: " + error.message;
-            console.error("Gemini error:", error);
-
-          }
-
+        if (!apiKey) {
+            throw new Error("Please enter your Gemini API key first.");
         }
-      );
+
+        // Get active tab
+        const tabs = await chrome.tabs.query({
+            active: true,
+            currentWindow: true
+        });
+
+        if (!tabs || !tabs[0]) {
+            throw new Error("No active tab found.");
+        }
+
+        // Get problem information
+        let problem = {
+            title: "General Coding Question",
+            statement: "Not available"
+        };
+
+        try {
+            problem = await new Promise((resolve, reject) => {
+
+                chrome.tabs.sendMessage(
+                    tabs[0].id,
+                    { action: "GET_PROBLEM" },
+                    (response) => {
+
+                        if (chrome.runtime.lastError || !response) {
+                            resolve({
+                                title: "General Coding Question",
+                                statement: "Not available"
+                            });
+                            return;
+                        }
+
+                        resolve(response);
+                    }
+                );
+
+            });
+        } catch (error) {
+            console.log("Problem context unavailable.");
+        }
+
+        // Prepare complete question
+        const completeQuestion =
+            "Problem: " + (problem.title || "General Coding Question") +
+            "\nDescription: " + (problem.statement || "Not available") +
+            "\nUser Question: " + userQuestion;
+
+        // Send question and user's API key to backend
+        const response = await fetch("http://localhost:3000/ask", {
+
+            method: "POST",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                question: completeQuestion,
+                apiKey: apiKey
+            })
+
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "AI request failed.");
+        }
+
+        // Display AI answer
+        loading.textContent = data.answer || "No answer received.";
+
+        chat.scrollTop = chat.scrollHeight;
+
+        console.log("AI answer received:", data.answer);
+
+    } catch (error) {
+
+        loading.textContent = "Error: " + error.message;
+
+        console.error("CodeBuddy Error:", error);
 
     }
-  );
 
 });
