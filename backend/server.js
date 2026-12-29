@@ -7,10 +7,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// --------------------------------
 // 1. VALIDATE USER API KEY
-// --------------------------------
-
 app.post("/validate-key", async (req, res) => {
     try {
         const { apiKey } = req.body;
@@ -22,17 +19,13 @@ app.post("/validate-key", async (req, res) => {
             });
         }
 
-        const ai = new GoogleGenAI({
-            apiKey: apiKey.trim()
-        });
+        const ai = new GoogleGenAI({ apiKey: apiKey.trim() });
 
         // Test the API key
         await ai.models.generateContent({
             model: "gemini-3.5-flash-lite",
             contents: "Reply with OK.",
-            config: {
-                maxOutputTokens: 10
-            }
+            config: { maxOutputTokens: 10 }
         });
 
         res.json({
@@ -41,7 +34,7 @@ app.post("/validate-key", async (req, res) => {
         });
 
     } catch (error) {
-        console.error("API KEY VALIDATION ERROR:", error);
+        console.error("API KEY VALIDATION ERROR:", error.message);
 
         res.status(401).json({
             valid: false,
@@ -50,11 +43,7 @@ app.post("/validate-key", async (req, res) => {
     }
 });
 
-
-// --------------------------------
 // 2. AI CHAT ENDPOINT
-// --------------------------------
-
 app.post("/ask", async (req, res) => {
     try {
         const { question, apiKey } = req.body;
@@ -72,9 +61,7 @@ app.post("/ask", async (req, res) => {
         }
 
         // Use the current user's API key
-        const ai = new GoogleGenAI({
-            apiKey: apiKey.trim()
-        });
+        const ai = new GoogleGenAI({ apiKey: apiKey.trim() });
 
         const systemInstruction = `
 You are CodeBuddy AI, a friendly coding mentor.
@@ -92,13 +79,11 @@ You are CodeBuddy AI, a friendly coding mentor.
 
         const response = await ai.models.generateContent({
             model: "gemini-3.5-flash-lite",
-
             config: {
                 systemInstruction: systemInstruction,
                 maxOutputTokens: 2048,
                 temperature: 0.3
             },
-
             contents: question
         });
 
@@ -107,7 +92,7 @@ You are CodeBuddy AI, a friendly coding mentor.
         });
 
     } catch (error) {
-        console.error("GEMINI ERROR:", error);
+        console.error("GEMINI ERROR:", error.message);
 
         res.status(500).json({
             error: "Unable to generate AI response. Please check your API key or try again."
@@ -115,11 +100,13 @@ You are CodeBuddy AI, a friendly coding mentor.
     }
 });
 
-
-// --------------------------------
 // 3. START SERVER
-// --------------------------------
+const PORT = process.env.PORT || 3000;
 
-app.listen(3000, () => {
-    console.log("CodeBuddy AI server running at http://localhost:3000");
+app.listen(PORT, (error) => {
+    if (error) {
+        console.error("SERVER START ERROR:", error.message);
+        return;
+    }
+    console.log("CodeBuddy AI server running on port " + PORT);
 });
